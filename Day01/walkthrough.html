@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advent of Code 2026</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --rule: #d8d8d8;
+  --code-bg: #f4f4f4;
+  --link: #0b57a4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161616; --fg: #e4e4e4; --rule: #3a3a3a; --code-bg: #222222; --link: #7ab3f0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161616; --fg: #e4e4e4; --rule: #3a3a3a; --code-bg: #222222; --link: #7ab3f0;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-block: 2rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1.25rem; margin: 2rem 0 0.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.05rem; margin: 1.75rem 0 0.25rem; }
+p { margin: 0.5rem 0; }
+a { color: var(--link); }
+code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 0.92em; }
+pre {
+  background: var(--code-bg);
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  line-height: 1.45;
+  margin: 0.75rem 0;
+}
+p code, td code { background: var(--code-bg); padding: 0 0.2em; }
+table { border-collapse: collapse; margin: 0.75rem 0; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid var(--rule); padding: 0.25rem 0.75rem; text-align: left; }
+.table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Advent of Code 2026</h1>
+
+<article id="day-01">
+<h2>Day 1: Dusty Shed</h2>
+
+<h3>Puzzle</h3>
+<p>The input is a list of container IDs, one per line. Part 1 asks for the product of the three IDs that appear most often, and part 2 for the product of the three that appear least often.</p>
+
+<h3>Approach</h3>
+<p>Count how many times each ID appears, sort by that count, then multiply the first three IDs. Part 1 sorts highest first and part 2 lowest first. The rest is the same for both parts.</p>
+
+<h3>Code</h3>
+<p><code>Day01/Day01.cs</code></p>
+<pre><code>var path = args.Length &gt; 0 ? args[0] : "input.txt";
+
+// Count how often each ID appears.
+var counts = File.ReadLines(path)
+    .Where(line =&gt; !string.IsNullOrWhiteSpace(line))
+    .Select(int.Parse)
+    .GroupBy(id =&gt; id)
+    .Select(group =&gt; (Id: group.Key, Count: group.Count()))
+    .ToList();
+
+Console.WriteLine($"Part 1: {ProductOfFirstThree(counts.OrderByDescending(x =&gt; x.Count))}");
+Console.WriteLine($"Part 2: {ProductOfFirstThree(counts.OrderBy(x =&gt; x.Count))}");
+
+// Multiply the IDs of the first three entries.
+// Throws if 3rd and 4th place have the same count, since then there is no single answer.
+static long ProductOfFirstThree(IEnumerable&lt;(int Id, int Count)&gt; ranked)
+{
+    var top = ranked.Take(4).ToList();
+    if (top.Count &gt; 3 &amp;&amp; top[2].Count == top[3].Count)
+        throw new InvalidOperationException(
+            $"Tie for third place: {top[2].Id} and {top[3].Id} both appear {top[2].Count} times.");
+
+    return top.Take(3).Aggregate(1L, (product, x) =&gt; product * x.Id);
+}</code></pre>
+
+<h3>Notes</h3>
+
+<p>The file uses top-level statements, so there's no <code>Program</code> class or <code>Main</code> method, and <code>args</code> still works. <code>ProductOfFirstThree</code> is a <code>static</code> local function, so it can't use variables from the code around it.</p>
+
+<p><code>File.ReadLines</code> reads the file one line at a time as the query asks for it. <code>File.ReadAllLines</code> would load the whole file into an array first. For 2,000 lines either is fine.</p>
+
+<p><code>.Select(int.Parse)</code> is short for <code>.Select(line =&gt; int.Parse(line))</code>. The <code>Where</code> before it skips blank lines, because <code>int.Parse("")</code> throws a <code>FormatException</code>. A normal trailing newline doesn't give a blank line with <code>ReadLines</code>, but an extra empty line at the end of a pasted input does.</p>
+
+<p><code>GroupBy</code> does the counting. It makes one group per distinct ID, and <code>group.Count()</code> is how many times that ID appeared. For the example input the counts are:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Id</th><th>Count</th></tr></thead>
+  <tbody>
+    <tr><td>57</td><td>6</td></tr>
+    <tr><td>43</td><td>5</td></tr>
+    <tr><td>76</td><td>4</td></tr>
+    <tr><td>78</td><td>3</td></tr>
+    <tr><td>45</td><td>2</td></tr>
+    <tr><td>55</td><td>1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><code>(Id: group.Key, Count: group.Count())</code> is a value tuple with named fields, so later code can use <code>x.Count</code> instead of <code>x.Item2</code>.</p>
+
+<p>LINQ queries are lazy. Without <code>.ToList()</code>, each use of <code>counts</code> would read and group the file again. It's used once per part, so <code>ToList()</code> means the work happens once.</p>
+
+<p><code>OrderBy</code> and <code>OrderByDescending</code> are stable sorts, so IDs with the same count stay in input order. If third and fourth place had the same count, the answer would depend on the order of the input, so <code>ProductOfFirstThree</code> throws instead. Neither the example nor my input has that tie.</p>
+
+<p><code>Aggregate(1L, ...)</code> starts at 1 and multiplies each ID in. The <code>1L</code> seed makes the result a <code>long</code>. With IDs up to 999 the biggest possible product is 997,002,999, which still fits in an <code>int</code> (max 2,147,483,647), so <code>int</code> would also work here.</p>
+
+<h3>CountBy</h3>
+<p>.NET 9 added <code>CountBy</code>, which counts per key without building the groups:</p>
+<pre><code>var counts = File.ReadLines(path)
+    .Where(line =&gt; !string.IsNullOrWhiteSpace(line))
+    .Select(int.Parse)
+    .CountBy(id =&gt; id)          // KeyValuePair&lt;int, int&gt;: Key = Id, Value = Count
+    .ToList();</code></pre>
+<p>With <code>CountBy</code> the rest of the code uses <code>x.Key</code> and <code>x.Value</code>. I used <code>GroupBy</code> because it also works on older .NET versions.</p>
+
+<h3>Running it</h3>
+<pre><code>cd Day01
+dotnet run Day01.cs -- example.txt
+dotnet run Day01.cs -- input.txt</code></pre>
+<p>The example prints 186276 and 193050, the same as the puzzle. Arguments after <code>--</code> are passed to the program as <code>args</code>.</p>
+
+</article>
+
+</main>
+</body>
+</html>
