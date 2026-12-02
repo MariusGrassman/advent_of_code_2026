@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advent of Code 2026</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --rule: #d8d8d8;
+  --code-bg: #f4f4f4;
+  --link: #0b57a4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161616; --fg: #e4e4e4; --rule: #3a3a3a; --code-bg: #222222; --link: #7ab3f0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161616; --fg: #e4e4e4; --rule: #3a3a3a; --code-bg: #222222; --link: #7ab3f0;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-block: 2rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1.25rem; margin: 2rem 0 0.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.05rem; margin: 1.75rem 0 0.25rem; }
+p { margin: 0.5rem 0; }
+a { color: var(--link); }
+code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 0.92em; }
+pre {
+  background: var(--code-bg);
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  line-height: 1.45;
+  margin: 0.75rem 0;
+}
+p code, td code { background: var(--code-bg); padding: 0 0.2em; }
+table { border-collapse: collapse; margin: 0.75rem 0; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid var(--rule); padding: 0.25rem 0.75rem; text-align: left; }
+.table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Advent of Code 2026</h1>
+
+<article id="day-02">
+<h2>Day 2: Fulminating Farmland</h2>
+
+<h3>Puzzle</h3>
+<p>Waypoints repeat in the order <code>roygbv</code> forever, and a robot starts on a red one. The input is a string of colour letters. Each letter sends the robot forward to the next waypoint of that colour, which is 1 to 6 steps away (6 when it's the colour the robot is already on). Part 1 asks for the total distance. Part 2 lets you reorder the letters, always using the one that moves the robot furthest, and asks for the total again.</p>
+
+<h3>Approach</h3>
+<p>Treat each colour as its index in <code>roygbv</code>, so distances are arithmetic mod 6. Part 1 is a loop that adds the distance and updates the position. For part 2 the original order doesn't matter, only how many of each letter are left, so I count them into an array of six. Then for each move I try distance 6 down to 1 and take the first colour that still has a letter.</p>
+
+<h3>Code</h3>
+<p><code>Day02/Day02.cs</code></p>
+<pre><code>const string Colours = "roygbv";
+
+var path = args.Length &gt; 0 ? args[0] : "input.txt";
+var program = File.ReadAllText(path).Trim();
+
+Console.WriteLine($"Part 1: {FollowProgram(program)}");
+Console.WriteLine($"Part 2: {LongestRearrangement(program)}");
+
+// Part 1: run the instructions in the order given.
+static int FollowProgram(string program)
+{
+    var position = 0; // index into Colours; the robot starts on red
+    var total = 0;
+    foreach (var colour in program)
+    {
+        var target = ColourIndex(colour);
+        total += Distance(position, target);
+        position = target;
+    }
+    return total;
+}
+
+// Part 2: at every step use the remaining instruction that moves the robot furthest.
+static int LongestRearrangement(string program)
+{
+    // remaining[i] = how many instructions of colour i are still unused.
+    var remaining = new int[Colours.Length];
+    foreach (var colour in program)
+        remaining[ColourIndex(colour)]++;
+
+    var position = 0;
+    var total = 0;
+    for (var step = 0; step &lt; program.Length; step++)
+    {
+        // Try the longest move first and take the first colour that is still available.
+        for (var distance = Colours.Length; distance &gt;= 1; distance--)
+        {
+            var target = (position + distance) % Colours.Length;
+            if (remaining[target] == 0)
+                continue;
+
+            remaining[target]--;
+            total += distance;
+            position = target;
+            break;
+        }
+    }
+    return total;
+}
+
+// Steps forward from one colour to the next waypoint of another: 1 to 6, never 0.
+// The + 5 keeps the left side of % from going negative, since % in C# keeps the sign.
+static int Distance(int from, int to) =&gt; (to - from + 5) % Colours.Length + 1;
+
+static int ColourIndex(char colour)
+{
+    var index = Colours.IndexOf(colour);
+    return index &gt;= 0 ? index : throw new FormatException($"Unknown colour '{colour}'.");
+}</code></pre>
+
+<h3>Notes</h3>
+
+<p><code>Colours</code> is a <code>const</code> so the static local functions can use it. A static local function can't capture a normal local variable, but constants are allowed.</p>
+
+<p>The distance has to come out as 1 to 6, not 0 to 5, so the formula is <code>(to - from - 1) % 6 + 1</code>. In C# the result of <code>%</code> takes the sign of the left operand, so <code>-1 % 6</code> is <code>-1</code> and that version breaks whenever <code>to &lt;= from</code>. Adding 6 before the <code>%</code> fixes it, which gives the <code>+ 5</code>. The lowest value of <code>to - from + 5</code> is 0, for violet to red.</p>
+
+<p><code>string.IndexOf</code> returns <code>-1</code> for a character that isn't there. In part 1 that would give a wrong total without any error, and in part 2 it would be an <code>IndexOutOfRangeException</code> on the array. <code>ColourIndex</code> throws a <code>FormatException</code> instead. The <code>Trim()</code> on the input is what keeps the trailing newline from getting that far.</p>
+
+<p>Part 2 only needs the counts. For <code>rybryb</code> the array is 2 red, 2 yellow and 2 blue, and the moves come out as:</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Move</th><th>From</th><th>Letter</th><th>Distance</th><th>Total</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>red</td><td><code>r</code></td><td>6</td><td>6</td></tr>
+    <tr><td>2</td><td>red</td><td><code>r</code></td><td>6</td><td>12</td></tr>
+    <tr><td>3</td><td>red</td><td><code>b</code></td><td>4</td><td>16</td></tr>
+    <tr><td>4</td><td>blue</td><td><code>b</code></td><td>6</td><td>22</td></tr>
+    <tr><td>5</td><td>blue</td><td><code>y</code></td><td>4</td><td>26</td></tr>
+    <tr><td>6</td><td>yellow</td><td><code>y</code></td><td>6</td><td>32</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The inner loop always finds a colour, because distances 1 to 6 cover all six colours and the outer loop runs exactly once per letter. It runs at most 6 times per move, so the whole thing is linear in the length of the input.</p>
+
+<p>The answers fit in an <code>int</code>. The largest possible total is 6 times the number of letters, and my input has 1,016.</p>
+
+<p>I used loops here and not LINQ, because each move depends on where the last one ended. Part 1 can be written as an <code>Aggregate</code> over a <code>(Position, Total)</code> tuple, but the loop is easier to read.</p>
+
+<h3>Running it</h3>
+<pre><code>cd Day02
+dotnet run Day02.cs -- example.txt
+dotnet run Day02.cs -- input.txt</code></pre>
+<p>With <code>obbvb</code> in <code>example.txt</code> part 1 prints 16, and with <code>rybryb</code> part 2 prints 32, the same as the puzzle.</p>
+
+</article>
+
+</main>
+</body>
+</html>
