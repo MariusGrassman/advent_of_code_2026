@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advent of Code 2026</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --rule: #d8d8d8;
+  --code-bg: #f4f4f4;
+  --link: #0b57a4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161616; --fg: #e4e4e4; --rule: #3a3a3a; --code-bg: #222222; --link: #7ab3f0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161616; --fg: #e4e4e4; --rule: #3a3a3a; --code-bg: #222222; --link: #7ab3f0;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+}
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-block: 2rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1.25rem; margin: 2rem 0 0.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.05rem; margin: 1.75rem 0 0.25rem; }
+p { margin: 0.5rem 0; }
+a { color: var(--link); }
+code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 0.92em; }
+pre {
+  background: var(--code-bg);
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  line-height: 1.45;
+  margin: 0.75rem 0;
+}
+p code, td code { background: var(--code-bg); padding: 0 0.2em; }
+table { border-collapse: collapse; margin: 0.75rem 0; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid var(--rule); padding: 0.25rem 0.75rem; text-align: left; }
+.table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Advent of Code 2026</h1>
+
+<article id="day-03">
+<h2>Day 3: Foggy Forest</h2>
+
+<h3>Puzzle</h3>
+<p>The input is a 141 by 141 map where <code>#</code> is a tree. Part 1 asks how many grid-aligned squares have a tree on all four corners. Part 2 asks the same but also counts squares at any rotation.</p>
+
+<h3>Approach</h3>
+<p>I store the trees as a <code>HashSet</code> of (X, Y) positions and never look at the grid again. Every ordered pair of trees is treated as one edge of a square. Rotating the edge vector (dx, dy) by a quarter turn gives (-dy, dx), and adding that to both ends gives the other two corners. If both are in the set, it's a square. Part 1 is the same loop restricted to level edges.</p>
+
+<h3>Code</h3>
+<p><code>Day03/Day03.cs</code></p>
+<pre><code>var path = args.Length &gt; 0 ? args[0] : "input.txt";
+var lines = File.ReadAllLines(path);
+
+// Every tree as an (X, Y) position. X counts columns from the left, Y counts rows from the top.
+var trees = new HashSet&lt;(int X, int Y)&gt;();
+for (var y = 0; y &lt; lines.Length; y++)
+    for (var x = 0; x &lt; lines[y].Length; x++)
+        if (lines[y][x] == '#')
+            trees.Add((x, y));
+
+Console.WriteLine($"Part 1: {CountSquares(trees, allowRotated: false)}");
+Console.WriteLine($"Part 2: {CountSquares(trees, allowRotated: true)}");
+
+// Treat every pair of trees (a, b) as one edge of a square and look for the other two corners.
+static int CountSquares(HashSet&lt;(int X, int Y)&gt; trees, bool allowRotated)
+{
+    var count = 0;
+    foreach (var a in trees)
+    {
+        foreach (var b in trees)
+        {
+            // The step from a to b.
+            var dx = b.X - a.X;
+            var dy = b.Y - a.Y;
+
+            // A square has four edges. Only the one that points right, and level or down, is used,
+            // so every square is counted once and not four times.
+            if (dx &lt;= 0 || dy &lt; 0)
+                continue;
+
+            // A grid-aligned square is one whose chosen edge is level.
+            if (!allowRotated &amp;&amp; dy != 0)
+                continue;
+
+            // The step (dx, dy) turned a quarter turn is (-dy, dx).
+            // Taking that step from a and from b gives the other two corners.
+            if (trees.Contains((a.X - dy, a.Y + dx)) &amp;&amp; trees.Contains((b.X - dy, b.Y + dx)))
+                count++;
+        }
+    }
+    return count;
+}</code></pre>
+
+<h3>Notes</h3>
+
+<p>Y grows downward, since row 0 is the first line of the file. With that orientation (-dy, dx) is a clockwise turn on screen, so a level edge pointing right finds the square below it.</p>
+
+<p>Each square would be found once per edge, and each edge in both directions. Going round a square, the four edge vectors are (dx, dy), (-dy, dx), (-dx, -dy) and (dy, -dx). Exactly one of them has <code>dx &gt; 0</code> and <code>dy &gt;= 0</code>, so the first <code>continue</code> keeps one edge per square. It also drops the pair of a tree with itself, which has a zero vector and would otherwise count as a square.</p>
+
+<p>Only one turn direction is checked. The square on the other side of an edge is counted from its own qualifying edge.</p>
+
+<p>For part 1 the qualifying edge of a grid-aligned square is its top edge, so <code>dy == 0</code> is the whole test and both parts share one method.</p>
+
+<p>The corner lookups can land outside the map. Because they go to the set and not to the grid, that's a plain <code>false</code> and there are no bounds checks.</p>
+
+<p>My input has 1,511 trees, so the loop body runs 2,283,121 times. The hash lookups keep each pass constant time. A <code>List</code> with <code>Contains</code> would turn every lookup into a scan of all the trees.</p>
+
+<p>Tuples have value equality and a matching hash code, which is why <code>(int X, int Y)</code> works as the set's element type without any extra code.</p>
+
+<h3>Running it</h3>
+<pre><code>cd Day03
+dotnet run Day03.cs -- example.txt
+dotnet run Day03.cs -- input.txt</code></pre>
+<p>With this map in <code>example.txt</code> it prints 1 and 5, the same as the puzzle:</p>
+<pre><code>#.###
+.##.#
+##.##
+.#.#.
+.##.#</code></pre>
+
+</article>
+
+</main>
+</body>
+</html>
